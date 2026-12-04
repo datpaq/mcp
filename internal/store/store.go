@@ -56,7 +56,14 @@ type Store struct {
 	// race-free by construction within a resource.
 	writeMu sync.Mutex
 	path    string
+	// quiet suppresses UpsertBatch's skip/typed-failure/FTS warnings.
+	// PATCH: write-through caching is best-effort and must not print to
+	// stderr (see write-through-cache-quiet in .printing-press-patches.json).
+	quiet bool
 }
+
+// SetQuiet suppresses UpsertBatch's non-fatal stderr warnings.
+func (s *Store) SetQuiet(q bool) { s.quiet = q }
 
 // Open opens or creates the SQLite store at dbPath using the background
 // context. Prefer OpenWithContext from a Cobra command so SIGINT during
@@ -799,7 +806,7 @@ func (s *Store) upsertGenericResourceTx(tx *sql.Tx, resourceType, id string, dat
 	ftsRowid := ftsRowID(resourceType, id)
 	// Use explicit rowid for FTS5 compatibility with modernc.org/sqlite.
 	// Standard DELETE WHERE column=? may not work on FTS5 virtual tables.
-	if _, err = tx.Exec(`DELETE FROM resources_fts WHERE rowid = ?`, ftsRowid); err != nil {
+	if _, err = tx.Exec(`DELETE FROM resources_fts WHERE rowid = ?`, ftsRowid); err != nil && !s.quiet {
 		fmt.Fprintf(os.Stderr, "warning: FTS index cleanup failed: %v\n", err)
 	}
 
@@ -807,7 +814,7 @@ func (s *Store) upsertGenericResourceTx(tx *sql.Tx, resourceType, id string, dat
 		`INSERT INTO resources_fts (rowid, id, resource_type, content)
 		 VALUES (?, ?, ?, ?)`,
 		ftsRowid, id, resourceType, string(data),
-	); err != nil {
+	); err != nil && !s.quiet {
 		// FTS insert failure is non-fatal
 		fmt.Fprintf(os.Stderr, "warning: FTS index update failed: %v\n", err)
 	}
@@ -2449,12 +2456,12 @@ func (s *Store) UpsertBatch(resourceType string, items []json.RawMessage) (int, 
 
 	// Warn when most items in a batch lack an extractable ID — this likely
 	// means the API uses a primary key field we don't recognize yet.
-	if skippedCount > 0 && len(items) > 0 && skippedCount*2 > len(items) {
+	if !s.quiet && skippedCount > 0 && len(items) > 0 && skippedCount*2 > len(items) {
 		fmt.Fprintf(os.Stderr, "warning: %d/%d %s items skipped (no extractable ID field found)\n", skippedCount, len(items), resourceType)
 	}
 	// Surface typed-table failures without aborting the batch. Generic rows
 	// already committed; only the typed projection failed.
-	if typedFailures > 0 {
+	if !s.quiet && typedFailures > 0 {
 		fmt.Fprintf(os.Stderr, "warning: %d/%d %s items: typed-table upsert failed; generic resources rows preserved\n", typedFailures, len(items), resourceType)
 	}
 
