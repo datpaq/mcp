@@ -44,10 +44,13 @@ func RegisterAll(s *server.MCPServer, root *cobra.Command, cliPath func() (strin
 
 func walk(cmd *cobra.Command, path []string, visit func(*cobra.Command, []string)) {
 	for _, child := range cmd.Commands() {
+		childPath := append(append([]string{}, path...), child.Name())
 		if child.Hidden || isMCPHidden(child) {
+			if annotationIsTrue(child, WalkChildrenAnnotation) {
+				walk(child, childPath, visit)
+			}
 			continue
 		}
-		childPath := append(append([]string{}, path...), child.Name())
 		visit(child, childPath)
 		if kind := classify(child); kind != commandHidden && kind != commandFramework {
 			walk(child, childPath, visit)

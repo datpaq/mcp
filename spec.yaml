@@ -22,6 +22,8 @@ security:
 tags:
   - name: Aircraft
     description: FAA aircraft registration lookup by tail, ICAO hex, and type code
+  - name: Blog
+    description: "Read the latest posts from the datpaq blog"
   - name: Breach Check
     description: "Email breach exposure, password k-anonymity checks, and breach catalog"
   - name: Calendar
@@ -9820,6 +9822,76 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        default:
+          $ref: "#/components/responses/ServiceUnavailable"
+  /blog/posts:
+    get:
+      tags:
+        - Blog
+      operationId: blogPosts
+      summary: "List published blog posts, newest first"
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: "Posts to return (1-100, default 20)"
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            example: 5
+        - name: offset
+          in: query
+          required: false
+          description: "Posts to skip, for paging"
+          schema:
+            type: integer
+            minimum: 0
+            example: 0
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericSuccess"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        default:
+          $ref: "#/components/responses/ServiceUnavailable"
+  /blog/posts/{slug}:
+    get:
+      tags:
+        - Blog
+      operationId: blogGet
+      summary: "Get one published post (markdown in post.content)"
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          description: "Post slug from `datpaq blog posts`"
+          schema:
+            type: string
+            example: "agentic-infrastructure-where-it-stands-and-where-datpaq-fits"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericSuccess"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "429":
           $ref: "#/components/responses/RateLimited"
         default:

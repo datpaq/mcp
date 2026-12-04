@@ -36,6 +36,7 @@ func TestSupportedWebsiteActiveAPIsAreActive(t *testing.T) {
 	// dictionary -> define, dns-lookup -> dns. us-states matches the website slug.
 	for _, slug := range []string{
 		"aircraft",
+		"blog",
 		"breach-check",
 		"calendar",
 		"color-convert",
@@ -107,8 +108,8 @@ func TestSupportedWebsiteActiveAPIsAreActive(t *testing.T) {
 
 func TestActiveAPICountMatchesSupportedWebsiteActiveAPIs(t *testing.T) {
 	got := activeAPICount()
-	if got != 63 {
-		t.Errorf("activeAPICount() = %d, want 63 supported active APIs", got)
+	if got != 64 {
+		t.Errorf("activeAPICount() = %d, want 64 supported active APIs", got)
 	}
 }
 

@@ -59,6 +59,12 @@ func printMutationResponseAs(cmd *cobra.Command, flags *rootFlags, action, resou
 // printReadResponse runs a GET through resolveRead and prints with the same
 // provenance / table / JSON gates as generated read commands.
 func printReadResponse(cmd *cobra.Command, flags *rootFlags, resource, path string, params map[string]string) error {
+	return printReadResponseWith(cmd, flags, resource, path, params, nil)
+}
+
+// printReadResponseWith is printReadResponse with an optional human (TTY)
+// renderer that replaces the generic table/JSON fallback.
+func printReadResponseWith(cmd *cobra.Command, flags *rootFlags, resource, path string, params map[string]string, render func(io.Writer, json.RawMessage) error) error {
 	c, err := flags.newClient()
 	if err != nil {
 		return err
@@ -69,6 +75,9 @@ func printReadResponse(cmd *cobra.Command, flags *rootFlags, resource, path stri
 	}
 	data = extractResponseData(data)
 
+	if render != nil && wantsHumanTable(cmd.OutOrStdout(), flags) {
+		return render(cmd.OutOrStdout(), data)
+	}
 	if wantsHumanTable(cmd.OutOrStdout(), flags) {
 		var countItems []json.RawMessage
 		if json.Unmarshal(data, &countItems) != nil {

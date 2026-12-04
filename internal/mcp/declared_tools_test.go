@@ -3,10 +3,12 @@
 package mcp
 
 import (
+	"context"
 	"strings"
 	"testing"
 
 	"github.com/datpaq/mcp/internal/cli"
+	mcplib "github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 )
 
@@ -114,5 +116,38 @@ func TestDeclaredParamDescriptionsAreMCPWorded(t *testing.T) {
 	}
 	for key := range want {
 		t.Errorf("param %s not found", key)
+	}
+}
+
+func TestBlogLatestMCPToolAndRangeCheck(t *testing.T) {
+	s := server.NewMCPServer("test", "0")
+	RegisterTools(s)
+	if s.GetTool("blog_posts_latest") == nil {
+		t.Fatal("blog_posts_latest MCP tool not registered")
+	}
+	var posts cli.APIEndpoint
+	for _, g := range cli.DeclaredAPIGroups() {
+		for _, ep := range g.Endpoints {
+			if g.Name == "blog" && ep.Name == "posts" {
+				posts = ep
+			}
+		}
+	}
+	tool := s.GetTool("blog_posts")
+	if tool == nil {
+		t.Fatal("blog_posts MCP tool not registered")
+	}
+	if limit, ok := tool.Tool.InputSchema.Properties["limit"].(map[string]any); !ok {
+		t.Errorf("blog_posts limit schema has unexpected shape %T", tool.Tool.InputSchema.Properties["limit"])
+	} else if _, ok := limit["maximum"]; !ok {
+		t.Error("blog_posts limit schema missing maximum")
+	}
+	for _, bad := range []any{float64(0), float64(150.5), float64(1e21)} {
+		req := mcplib.CallToolRequest{}
+		req.Params.Arguments = map[string]any{"limit": bad}
+		res, err := declaredHandler(posts)(context.Background(), req)
+		if err != nil || res == nil || !res.IsError {
+			t.Errorf("limit=%v: want tool error result, got res=%+v err=%v", bad, res, err)
+		}
 	}
 }

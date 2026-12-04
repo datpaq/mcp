@@ -12,6 +12,9 @@ import (
 const (
 	EndpointAnnotation = "pp:endpoint"
 	HiddenAnnotation   = "mcp:hidden"
+	// WalkChildrenAnnotation lets the walker descend into a hidden command
+	// (it still gets no tool itself). PATCH: declared API groups.
+	WalkChildrenAnnotation = "mcp:walk-children"
 	// ReadOnlyAnnotation, when set on a Cobra command to "true"/"1"/"yes",
 	// causes the runtime walker to register the resulting MCP tool with
 	// readOnlyHint=true. Use for novel CLI commands that don't mutate

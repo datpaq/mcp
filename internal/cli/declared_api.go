@@ -10,6 +10,8 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
+	"math"
 	"net/url"
 	"os"
 	"strconv"
@@ -27,6 +29,7 @@ type APIParam struct {
 	Usage    string
 	Example  string // sample value used in --help examples and tests
 	Required bool
+	Min, Max string // int params only: inclusive bounds checked before the request; "" = unbounded
 }
 
 // WireName returns the API-side parameter name.
@@ -40,11 +43,17 @@ func (p APIParam) WireName() string {
 // APIEndpoint is one HTTP operation. Path is relative to the API base URL and
 // may contain {wire} placeholders for path params.
 type APIEndpoint struct {
-	Name   string
-	Short  string
-	Method string
-	Path   string
-	Params []APIParam
+	Name     string
+	Short    string
+	Method   string
+	Path     string
+	Params   []APIParam
+	NotFound bool // spec.yaml documents a 404 (lookups by id/slug)
+	// Render, when set, replaces the generic human (TTY) output of a GET.
+	Render func(w io.Writer, data json.RawMessage) error
+	// Subcommands, when set, adds hand-written children under this endpoint.
+	// `datpaq which` also calls it with zero-value flags to list them.
+	Subcommands func(flags *rootFlags) []*cobra.Command
 }
 
 // APIGroup is one ProApi service exposed as a top-level command.
@@ -69,6 +78,9 @@ func newDeclaredAPICmd(flags *rootFlags, g APIGroup) *cobra.Command {
 		Short:  g.Short,
 		Hidden: true,
 		RunE:   parentNoSubcommandRunE(flags),
+		// MCP walks into this hidden group so hand-written Subcommands
+		// (e.g. `blog posts latest`) get tools; endpoints stay typed tools.
+		Annotations: map[string]string{"mcp:walk-children": "true"},
 	}
 	for _, ep := range g.Endpoints {
 		cmd.AddCommand(newDeclaredEndpointCmd(flags, g.Name, ep))
@@ -136,6 +148,9 @@ func newDeclaredEndpointCmd(flags *rootFlags, group string, ep APIEndpoint) *cob
 					continue
 				}
 				raw := cmd.Flags().Lookup(p.Flag).Value.String()
+				if err := CheckDeclaredRange(p, raw); err != nil {
+					return usageErr(err)
+				}
 				if p.Type == "float" {
 					// pflag renders floats with %g (1e+06); APIs expect plain decimals.
 					f, _ := cmd.Flags().GetFloat64(p.Flag)
@@ -162,7 +177,7 @@ func newDeclaredEndpointCmd(flags *rootFlags, group string, ep APIEndpoint) *cob
 
 			switch ep.Method {
 			case "GET":
-				return printReadResponse(cmd, flags, group, path, query)
+				return printReadResponseWith(cmd, flags, group, path, query, ep.Render)
 			case "DELETE":
 				return deleteMutation(cmd, flags, group, path, query)
 			default:
@@ -190,6 +205,9 @@ func newDeclaredEndpointCmd(flags *rootFlags, group string, ep APIEndpoint) *cob
 	}
 	if isBodyMethod {
 		addHiddenStdinFlag(cmd, &stdinBody)
+	}
+	if ep.Subcommands != nil {
+		cmd.AddCommand(ep.Subcommands(flags)...)
 	}
 	return cmd
 }
@@ -301,7 +319,35 @@ func declaredWhichEntries() []whichEntry {
 	for _, g := range declaredAPIGroups {
 		for _, ep := range g.Endpoints {
 			out = append(out, whichEntry{Command: g.Name + " " + ep.Name, Description: ep.Short, Group: g.Name})
+			if ep.Subcommands != nil {
+				for _, sc := range ep.Subcommands(&rootFlags{}) {
+					out = append(out, whichEntry{Command: g.Name + " " + ep.Name + " " + sc.Name(), Description: sc.Short, Group: g.Name})
+				}
+			}
 		}
 	}
 	return out
+}
+
+// CheckDeclaredRange enforces an int param's Min/Max so out-of-range values
+// fail locally (CLI and MCP) instead of spending a request on a server-side 400.
+func CheckDeclaredRange(p APIParam, raw string) error {
+	if p.Type != "int" || (p.Min == "" && p.Max == "") {
+		return nil
+	}
+	// ParseFloat, not Atoi: MCP sends JSON numbers (5.5, 1e+21) as floats.
+	v, err := strconv.ParseFloat(raw, 64)
+	if err != nil {
+		return nil // not numeric; the API validates it
+	}
+	if v != math.Trunc(v) {
+		return fmt.Errorf("%s must be a whole number, got %s", p.Flag, raw)
+	}
+	if min, err := strconv.ParseFloat(p.Min, 64); err == nil && v < min {
+		return fmt.Errorf("%s must be at least %s, got %s", p.Flag, p.Min, raw)
+	}
+	if max, err := strconv.ParseFloat(p.Max, 64); err == nil && v > max {
+		return fmt.Errorf("%s must be at most %s, got %s", p.Flag, p.Max, raw)
+	}
+	return nil
 }
