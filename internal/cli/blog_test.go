@@ -170,3 +170,21 @@ func TestCheckDeclaredRangeRejectsFractions(t *testing.T) {
 		}
 	}
 }
+
+func TestDeclaredPathParamRejectsDotSegments(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	for _, slug := range []string{".", ".."} {
+		_, _, requests, err := runAPICommand(t, `{}`, "blog", "get", slug, "--agent")
+		if ExitCode(err) != 2 || len(requests) != 0 {
+			t.Fatalf("blog get %q: want usage error and no request, got err=%v exit=%d requests=%d", slug, err, ExitCode(err), len(requests))
+		}
+	}
+}
+
+func TestBlogPostsLatestRejectsDotSlug(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	_, _, requests, err := runAPICommand(t, `{"posts":[{"slug":".."}]}`, "blog", "posts", "latest", "--agent")
+	if err == nil || len(requests) != 1 {
+		t.Fatalf("want error after only the list request, got err=%v requests=%d", err, len(requests))
+	}
+}

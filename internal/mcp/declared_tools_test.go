@@ -133,6 +133,9 @@ func TestBlogLatestMCPToolAndRangeCheck(t *testing.T) {
 			}
 		}
 	}
+	if posts.Name == "" {
+		t.Fatal("blog posts endpoint not declared")
+	}
 	tool := s.GetTool("blog_posts")
 	if tool == nil {
 		t.Fatal("blog_posts MCP tool not registered")

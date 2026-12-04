@@ -129,6 +129,9 @@ func newDeclaredEndpointCmd(flags *rootFlags, group string, ep APIEndpoint) *cob
 				if i < len(args) {
 					v = args[i]
 				}
+				if v == "" || v == "." || v == ".." {
+					return usageErr(fmt.Errorf("invalid value %q for <%s>", v, p.Flag))
+				}
 				path = strings.Replace(path, "{"+p.WireName()+"}", url.PathEscape(v), 1)
 			}
 

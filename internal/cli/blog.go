@@ -89,6 +89,9 @@ func newBlogLatestCmd(flags *rootFlags) *cobra.Command {
 			if len(list.Posts) == 0 || list.Posts[0].Slug == "" {
 				return notFoundErr(fmt.Errorf("no published blog posts"))
 			}
+			if slug := list.Posts[0].Slug; slug == "." || slug == ".." {
+				return apiErr(fmt.Errorf("unexpected /blog/posts response: invalid slug %q", slug))
+			}
 			return printReadResponseWith(cmd, flags, "blog", "/blog/posts/"+url.PathEscape(list.Posts[0].Slug), nil, renderBlogPost)
 		},
 	}
