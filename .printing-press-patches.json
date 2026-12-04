@@ -405,6 +405,14 @@
         "internal/store/quiet_test.go"
       ],
       "validated_outcome": "TestDeclaredAPIAgentOutputHasNoCacheWarning: `libor catalog --agent` emits JSON-only stdout and empty stderr; TestUpsertBatchQuietScopesWarnings: default store still warns (sync)."
+    },
+    {
+      "id": "not-found-hint-wording",
+      "summary": "404 hint no longer tells users to run a nonexistent 'list' command.",
+      "reason": "Most APIs have no command literally named list (e.g. blog posts, country-codes country-list), so the old hint pointed nowhere.",
+      "files": [
+        "internal/cli/helpers.go"
+      ]
     }
   ]
 }
