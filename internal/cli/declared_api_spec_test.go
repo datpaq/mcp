@@ -82,6 +82,12 @@ func writeSpecOperation(b *strings.Builder, group string, ep APIEndpoint) {
 			}
 			fmt.Fprintf(b, "        - name: %s\n          in: %s\n          required: %t\n", p.WireName(), in, p.Required || in == "path")
 			fmt.Fprintf(b, "          description: %s\n          schema:\n            type: %s\n", specYAMLString(p.Usage), specSchemaType(p))
+			if p.Min != "" {
+				fmt.Fprintf(b, "            minimum: %s\n", p.Min)
+			}
+			if p.Max != "" {
+				fmt.Fprintf(b, "            maximum: %s\n", p.Max)
+			}
 			if p.Example != "" {
 				example := specYAMLString(p.Example)
 				if t := specSchemaType(p); t == "number" || t == "integer" || t == "boolean" {
@@ -124,7 +130,13 @@ func writeSpecOperation(b *strings.Builder, group string, ep APIEndpoint) {
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "429":
+`)
+	if ep.NotFound {
+		b.WriteString(`        "404":
+          $ref: "#/components/responses/NotFound"
+`)
+	}
+	b.WriteString(`        "429":
           $ref: "#/components/responses/RateLimited"
         default:
           $ref: "#/components/responses/ServiceUnavailable"

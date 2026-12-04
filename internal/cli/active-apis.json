@@ -3,6 +3,7 @@
   "_schema": "v1",
   "active": [
     "aircraft",
+    "blog",
     "breach-check",
     "calendar",
     "color-convert",

@@ -56,6 +56,12 @@ func declaredTool(group string, ep cli.APIEndpoint) mcplib.Tool {
 		if p.Required || p.In == "path" {
 			popts = append(popts, mcplib.Required())
 		}
+		if f, err := strconv.ParseFloat(p.Min, 64); err == nil {
+			popts = append(popts, mcplib.Min(f))
+		}
+		if f, err := strconv.ParseFloat(p.Max, 64); err == nil {
+			popts = append(popts, mcplib.Max(f))
+		}
 		name := declaredPublicName(p)
 		switch p.Type {
 		case "int", "float":
@@ -119,7 +125,15 @@ func declaredHandler(ep cli.APIEndpoint) server.ToolHandlerFunc {
 	}
 	inner := makeAPIHandler(ep.Method, ep.Path, false, nil, bindings, nil)
 	return func(ctx context.Context, req mcplib.CallToolRequest) (*mcplib.CallToolResult, error) {
-		if err := normalizeDeclaredArgs(ep, req.GetArguments()); err != nil {
+		args := req.GetArguments()
+		for _, p := range ep.Params {
+			if v, ok := args[declaredPublicName(p)]; ok {
+				if err := cli.CheckDeclaredRange(p, fmt.Sprint(v)); err != nil {
+					return mcplib.NewToolResultError(err.Error()), nil
+				}
+			}
+		}
+		if err := normalizeDeclaredArgs(ep, args); err != nil {
 			return mcplib.NewToolResultError(err.Error()), nil
 		}
 		return inner(ctx, req)

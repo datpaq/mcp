@@ -198,6 +198,7 @@ func writeThroughCache(ctx context.Context, resourceType string, data json.RawMe
 		return
 	}
 	defer db.Close()
+	db.SetQuiet(true) // best-effort cache: silence non-fatal upsert warnings
 
 	// Collect items to upsert from various response shapes
 	var items []json.RawMessage

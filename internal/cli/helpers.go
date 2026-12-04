@@ -500,7 +500,7 @@ func classifyAPIError(err error, flags *rootFlags) error {
 			"\n      See API docs: https://datpaq.com"+
 			"\n      Run 'datpaq doctor' to check auth status.", err))
 	case strings.Contains(msg, "HTTP 404"):
-		return notFoundErr(fmt.Errorf("%w\nhint: resource not found. Run the 'list' command to see available items", err))
+		return notFoundErr(fmt.Errorf("%w\nhint: resource not found. Check the ID or slug; run 'datpaq <api> --help' to find its listing command", err))
 	case strings.Contains(msg, "HTTP 429"):
 		return rateLimitErr(err)
 	default:

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "applied_at": "2026-10-12",
+  "applied_at": "2026-12-04",
   "base_run_id": "20260521-153730",
   "base_printing_press_version": "4.10.0",
   "patches": [
@@ -373,6 +373,46 @@
         "README.md"
       ],
       "validated_outcome": "go test ./... passes; server/discover reports 1.6.0."
+    },
+    {
+      "id": "blog-api",
+      "summary": "Add blog command for latest datpaq blog posts",
+      "reason": "Users and agents want blog posts from the CLI; ProApi already serves them via the gateway blog service. The generated MCP walker/classifier edit (mcp:walk-children) is local because declared API groups are themselves a local patch (hidden top-level commands); upstream candidate if declared APIs move into cli-printing-press.",
+      "files": [
+        "internal/cli/active-apis.json",
+        "internal/cli/active_apis_test.go",
+        "spec.yaml",
+        "internal/cli/blog.go",
+        "internal/cli/blog_test.go",
+        "internal/cli/declared_api.go",
+        "internal/cli/declared_api_spec_test.go",
+        "internal/cli/mutation_helpers.go",
+        "internal/mcp/declared_tools.go",
+        "internal/mcp/declared_tools_test.go",
+        "internal/mcp/cobratree/classify.go",
+        "internal/mcp/cobratree/walker.go"
+      ],
+      "validated_outcome": "go test ./... passes: table-driven request, required-flag, MCP-param, and spec.yaml parity tests cover every new endpoint; blog_test covers local --limit bounds, the spec 404/minimum/maximum emission, the TTY table/post renderers, `blog posts latest` (2 requests, newest slug, dry-run shows both, bad JSON exits 5), and the blog_posts_latest MCP tool plus MCP-side Min/Max."
+    },
+    {
+      "id": "write-through-cache-quiet",
+      "summary": "Silence UpsertBatch skip/typed-failure warnings during best-effort write-through caching.",
+      "reason": "Every declared API read printed 'items skipped (no extractable ID field found)' to stderr, polluting --agent/JSON output; write-through cache errors are already discarded, so its warnings are noise. sync keeps them.",
+      "files": [
+        "internal/store/store.go",
+        "internal/cli/data_source.go",
+        "internal/cli/write_through_warning_test.go",
+        "internal/store/quiet_test.go"
+      ],
+      "validated_outcome": "TestDeclaredAPIAgentOutputHasNoCacheWarning: `libor catalog --agent` emits JSON-only stdout and empty stderr; TestUpsertBatchQuietScopesWarnings: default store still warns (sync)."
+    },
+    {
+      "id": "not-found-hint-wording",
+      "summary": "404 hint no longer tells users to run a nonexistent 'list' command.",
+      "reason": "Most APIs have no command literally named list (e.g. blog posts, country-codes country-list), so the old hint pointed nowhere.",
+      "files": [
+        "internal/cli/helpers.go"
+      ]
     }
   ]
 }
